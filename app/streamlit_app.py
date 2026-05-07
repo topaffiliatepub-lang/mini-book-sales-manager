@@ -22,7 +22,7 @@ from app.shared.exceptions import ValidationError
 
 
 APP_TITLE = "Mini Book Sales Manager"
-APP_SUBTITLE = "Demo quản lý bán sách nhỏ bằng Python + Streamlit + SQLite"
+APP_SUBTITLE = "Demo quản lý bán sách nhỏ bằng Python + Streamlit"
 
 MENU_BOOKS = "Quản lý sách"
 MENU_CUSTOMERS = "Khách hàng"
@@ -44,10 +44,13 @@ MENU_OPTIONS: tuple[str, ...] = (
 def initialize_database() -> None:
     """
     Initialize database tables when the Streamlit app starts.
-    """
-    from app.infrastructure.database import init_db
 
-    init_db()
+    This now respects INIT_DB_ON_STARTUP from config through
+    app.infrastructure.database.init_db_if_enabled().
+    """
+    from app.infrastructure.database import init_db_if_enabled
+
+    init_db_if_enabled()
 
 
 def get_menu_options() -> list[str]:

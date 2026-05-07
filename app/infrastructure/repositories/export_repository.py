@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from sqlalchemy import func, literal, select
@@ -13,14 +13,32 @@ class ExportRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def _to_iso_date(self, value: date | datetime) -> str:
+    def _normalize_filter_datetime(
+        self,
+        value: date | datetime | None = None,
+        *,
+        end_of_day: bool = False,
+    ) -> datetime | None:
         """
-        Convert date/datetime to ISO date string for SQLite date filtering.
-        """
-        if isinstance(value, datetime):
-            return value.date().isoformat()
+        Normalize optional date/datetime filter to datetime boundary.
 
-        return value.isoformat()
+        - date_from -> 00:00:00
+        - date_to   -> 23:59:59.999999
+
+        This avoids DB-specific DATE/TEXT comparison issues and works well for
+        both SQLite and PostgreSQL.
+        """
+        if value is None:
+            return None
+
+        if isinstance(value, datetime):
+            return value
+
+        if isinstance(value, date):
+            boundary_time = time.max if end_of_day else time.min
+            return datetime.combine(value, boundary_time)
+
+        raise TypeError("date_from/date_to phải là date, datetime hoặc None.")
 
     def _build_order_date_conditions(
         self,
@@ -29,22 +47,26 @@ class ExportRepository:
         date_to: date | datetime | None = None,
     ) -> list[Any]:
         """
-        Build date-range conditions using only the date part of order_date.
+        Build date-range conditions using datetime boundaries.
 
-        This prevents same-day datetime rows from being excluded when the UI
-        passes date-only values.
+        This keeps same-day rows included correctly and stays DB-agnostic.
         """
         conditions: list[Any] = []
 
-        if date_from is not None:
-            conditions.append(
-                func.date(Order.order_date) >= self._to_iso_date(date_from)
-            )
+        normalized_date_from = self._normalize_filter_datetime(
+            date_from,
+            end_of_day=False,
+        )
+        normalized_date_to = self._normalize_filter_datetime(
+            date_to,
+            end_of_day=True,
+        )
 
-        if date_to is not None:
-            conditions.append(
-                func.date(Order.order_date) <= self._to_iso_date(date_to)
-            )
+        if normalized_date_from is not None:
+            conditions.append(Order.order_date >= normalized_date_from)
+
+        if normalized_date_to is not None:
+            conditions.append(Order.order_date <= normalized_date_to)
 
         return conditions
 
