@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: mini-book-sales-manager
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m streamlit run app/streamlit_app.py --server.address 0.0.0.0 --server.port $PORT
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: INIT_DB_ON_STARTUP
+        value: "true"
+      - key: STREAMLIT_SERVER_HEADLESS
+        value: "true"
+      - key: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mini-book-sales-db
+          property: connectionString
+
+databases:
+  - name: mini-book-sales-db
+    databaseName: mini_book_sales
+    user: mini_book_sales_user
